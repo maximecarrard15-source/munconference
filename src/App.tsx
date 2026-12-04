@@ -1,5 +1,6 @@
 import { cloneElement, isValidElement, useEffect, useMemo, useState, useContext, createContext, type ReactNode } from "react";
 import { translate, type Language } from "./i18n";
+import { supabase } from "./cloud";
 import { Activity, ArrowRight, BookOpen, Check, ChevronDown, CircleHelp, ClipboardList, FileText, Flag, Globe2, Menu, MessageSquare, Plus, Search, Shield, SlidersHorizontal, Target, Users, X } from "lucide-react";
 import { argumentsBank, countries, legalNotes, phrases, proposals, type Country } from "./data";
 
@@ -43,13 +44,91 @@ function App() {
   const [newStatus,setNewStatus] = useState("Not approached");
   const [mobileNav,setMobileNav] = useState(false);
   const [showSources,setShowSources] = useState(false);
+  const [workspaceId,setWorkspaceId] = useState<string|null>(()=>localStorage.getItem("mun-workspace-id"));
+  const [inviteCode,setInviteCode] = useState("");
+  const [showCloudDialog,setShowCloudDialog] = useState(false);
+  const [cloudStatus,setCloudStatus] = useState<"local"|"connecting"|"connected"|"error">("local");
+  const [cloudError,setCloudError] = useState("");
+
+  const connectWorkspace = async (code:string) => {
+    if (!supabase) { setCloudStatus("error"); setCloudError("Cloud sync is not configured yet. The app needs its Supabase project settings."); return; }
+    setCloudStatus("connecting"); setCloudError("");
+    try {
+      const {data:sessionData,error:sessionError} = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      if (!sessionData.session) {
+        const {error} = await supabase.auth.signInAnonymously();
+        if (error) throw error;
+      }
+      const {data:joined,error:joinError} = await supabase.rpc("join_workspace",{invite_code:code.trim()});
+      if (joinError) throw joinError;
+      const id = joined as string;
+      const [{data:remoteNotes,error:notesError},{data:remoteChecks,error:checksError}] = await Promise.all([
+        supabase.from("workspace_notes").select("*").eq("workspace_id",id),
+        supabase.from("workspace_checklist").select("*").eq("workspace_id",id)
+      ]);
+      if (notesError) throw notesError;
+      if (checksError) throw checksError;
+      const localNotes = readStore<Note[]>("mun-notes",[]);
+      const mergedNotes = [...(remoteNotes ?? []).map((n:any)=>({id:n.note_id,country:n.country,status:n.status,note:n.note,updated:n.updated})),...localNotes];
+      const uniqueNotes = Array.from(new Map(mergedNotes.map(n=>[n.id,n])).values());
+      const localDone = readStore<string[]>("mun-checks",[]);
+      const mergedDone = Array.from(new Set([...(remoteChecks ?? []).filter((x:any)=>x.completed).map((x:any)=>x.task_id),...localDone]));
+      if (uniqueNotes.length) {
+        const {error} = await supabase.from("workspace_notes").upsert(uniqueNotes.map(n=>({workspace_id:id,note_id:n.id,country:n.country,status:n.status,note:n.note,updated:n.updated})),{onConflict:"workspace_id,note_id"});
+        if (error) throw error;
+      }
+      const taskIds = ["read","redline","partners","concerns","draft"];
+      const {error:checkWriteError} = await supabase.from("workspace_checklist").upsert(taskIds.map(task_id=>({workspace_id:id,task_id,completed:mergedDone.includes(task_id)})),{onConflict:"workspace_id,task_id"});
+      if (checkWriteError) throw checkWriteError;
+      setNotes(uniqueNotes); setDone(mergedDone); setWorkspaceId(id);
+      localStorage.setItem("mun-workspace-id",id); localStorage.setItem("mun-workspace-code",code.trim());
+      setInviteCode(code.trim()); setCloudStatus("connected"); setShowCloudDialog(false);
+    } catch (error) {
+      setCloudStatus("error");
+      setCloudError(error instanceof Error ? error.message : "Could not connect to the shared workspace.");
+    }
+  };
+
+  useEffect(()=>{
+    const savedCode=localStorage.getItem("mun-workspace-code");
+    if(savedCode && supabase) void connectWorkspace(savedCode);
+  },[]);
+
+  useEffect(()=>{
+    if(!workspaceId || !supabase) return;
+    const channel=supabase.channel("mun-workspace-"+workspaceId)
+      .on("postgres_changes",{event:"*",schema:"public",table:"workspace_notes",filter:"workspace_id=eq."+workspaceId},async()=>{
+        const {data}=await supabase.from("workspace_notes").select("*").eq("workspace_id",workspaceId);
+        if(data) setNotes(data.map((n:any)=>({id:n.note_id,country:n.country,status:n.status,note:n.note,updated:n.updated})));
+      })
+      .on("postgres_changes",{event:"*",schema:"public",table:"workspace_checklist",filter:"workspace_id=eq."+workspaceId},async()=>{
+        const {data}=await supabase.from("workspace_checklist").select("*").eq("workspace_id",workspaceId);
+        if(data) setDone(data.filter((x:any)=>x.completed).map((x:any)=>x.task_id));
+      }).subscribe();
+    return ()=>{void supabase.removeChannel(channel);};
+  },[workspaceId]);
+
+  useEffect(()=>{
+    if(!workspaceId || !supabase || cloudStatus!=="connected") return;
+    if(notes.length) void supabase.from("workspace_notes").upsert(notes.map(n=>({workspace_id:workspaceId,note_id:n.id,country:n.country,status:n.status,note:n.note,updated:n.updated})),{onConflict:"workspace_id,note_id"});
+  },[notes,workspaceId,cloudStatus]);
+
+  useEffect(()=>{
+    if(!workspaceId || !supabase || cloudStatus!=="connected") return;
+    const taskIds=["read","redline","partners","concerns","draft"];
+    void supabase.from("workspace_checklist").upsert(taskIds.map(task_id=>({workspace_id:workspaceId,task_id,completed:done.includes(task_id)})),{onConflict:"workspace_id,task_id"});
+  },[done,workspaceId,cloudStatus]);
   const country = countries.find(c=>c.name===selected) ?? countries[0];
   useEffect(()=>{localStorage.setItem("mun-notes",JSON.stringify(notes));},[notes]);
   useEffect(()=>{localStorage.setItem("mun-checks",JSON.stringify(done));},[done]);
   const filteredCountries = useMemo(()=>countries.filter(c=>(filter==="All"||c.group===filter) && c.name.toLowerCase().includes(search.toLowerCase())),[filter,search]);
   const toggleDone=(id:string)=>setDone(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
   const addNote=()=>{if(!newNote.trim())return;setNotes(old=>[{id:crypto.randomUUID(),country:selected,status:newStatus,note:newNote.trim(),updated:new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})},...old]);setNewNote("");};
-  const removeNote=(id:string)=>setNotes(old=>old.filter(n=>n.id!==id));
+  const removeNote=(id:string)=>{
+    setNotes(old=>old.filter(n=>n.id!==id));
+    if(workspaceId && supabase) void supabase.from("workspace_notes").delete().eq("workspace_id",workspaceId).eq("note_id",id);
+  };
   const openCountry=(name:string)=>{setSelected(name);setTab("delegations");setMobileNav(false);};
   return <LanguageContext.Provider value={language}><TranslateTree><div className={live?"app live-mode":"app"}>
     <aside className={mobileNav?"sidebar open":"sidebar"}>
@@ -61,7 +140,8 @@ function App() {
     </aside>
     {mobileNav&&<div className="scrim" onClick={()=>setMobileNav(false)}/>}
     <main className="main">
-      <header className="topbar"><div className="top-left"><button className="icon-btn menu-btn" onClick={()=>setMobileNav(true)} aria-label="Open menu"><Menu size={19}/></button><span className="crumb">CWMUN <b>/</b> {nav.find(n=>n.id===tab)?.label}</span></div><div className="top-actions"><div className="status-pill"><span className="live-dot"/> OFFLINE-READY DESK</div><button className="language-toggle" onClick={()=>setLanguage(current=>current==="en"?"fr":"en")} aria-label="Switch language"><Globe2 size={15}/><span>{language==="en"?"FR":"EN"}</span></button></div></header>
+      <header className="topbar"><div className="top-left"><button className="icon-btn menu-btn" onClick={()=>setMobileNav(true)} aria-label="Open menu"><Menu size={19}/></button><span className="crumb">CWMUN <b>/</b> {nav.find(n=>n.id===tab)?.label}</span></div><div className="top-actions"><button className={"cloud-toggle "+(cloudStatus==="connected"?"is-connected":"")} onClick={()=>setShowCloudDialog(true)}><Globe2 size={14}/><span>{cloudStatus==="connected"?"SHARED · ONLINE":cloudStatus==="connecting"?"CONNECTING…":"SHARE NOTES"}</span></button><div className="status-pill"><span className="live-dot"/> OFFLINE-READY DESK</div><button className="language-toggle" onClick={()=>setLanguage(current=>current==="en"?"fr":"en")} aria-label="Switch language"><Globe2 size={15}/><span>{language==="en"?"FR":"EN"}</span></button></div></header>
+      {showCloudDialog&&<div className="cloud-overlay"><section className="cloud-dialog"><button className="cloud-close" onClick={()=>setShowCloudDialog(false)} aria-label="Close"><X size={17}/></button><div className="eyebrow">SHARED DELEGATION WORKSPACE</div><h2>Sync with your binôme</h2><p>Enter the same private invitation code on both devices. Your existing notes and checklist will be merged into the shared workspace.</p><label>Workspace invitation code<input value={inviteCode} onChange={e=>setInviteCode(e.target.value)} placeholder="Paste your shared invitation code" autoComplete="off"/></label>{cloudError&&<p className="cloud-error">{cloudError}</p>}<button className="primary-btn full" onClick={()=>void connectWorkspace(inviteCode)} disabled={!inviteCode.trim()||cloudStatus==="connecting"||!supabase}>{cloudStatus==="connecting"?"Connecting…":"Connect shared workspace"}</button>{!supabase&&<p className="muted-note">The cloud service has not been configured yet. Complete the Supabase setup described in the repository's cloud setup guide.</p>}{cloudStatus==="connected"&&<p className="cloud-success">Connected. Notes and checklist changes will sync for both delegates.</p>}</section></div>}
       <div className="content">
         {tab==="overview"&&<Overview onNavigate={setTab} onCountry={openCountry} notes={notes} done={done} toggleDone={toggleDone}/>}
         {tab==="delegations"&&<Delegations countries={filteredCountries} country={country} selected={selected} onSelect={setSelected} search={search} setSearch={setSearch} filter={filter} setFilter={setFilter} notes={notes} setTab={setTab}/>}

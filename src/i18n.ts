@@ -156,6 +156,19 @@ const fr: Record<string, string> = {
   "Close menu":"Fermer le menu",
   "Open menu":"Ouvrir le menu",
   "Delete note":"Supprimer la note"
+
+  "SHARED · ONLINE":"PARTAGÉ · EN LIGNE",
+  "CONNECTING…":"CONNEXION…",
+  "SHARE NOTES":"PARTAGER LES NOTES",
+  "SHARED DELEGATION WORKSPACE":"ESPACE PARTAGÉ DES DÉLÉGUÉS",
+  "Sync with your binôme":"Synchroniser avec votre binôme",
+  "Enter the same private invitation code on both devices. Your existing notes and checklist will be merged into the shared workspace.":"Saisissez le même code d'invitation privé sur les deux appareils. Vos notes et votre liste existantes seront fusionnées dans l'espace partagé.",
+  "Workspace invitation code":"Code d'invitation de l'espace",
+  "Paste your shared invitation code":"Collez votre code d'invitation commun",
+  "Connecting…":"Connexion…",
+  "Connect shared workspace":"Se connecter à l'espace partagé",
+  "The cloud service has not been configured yet. Complete the Supabase setup described in the repository's cloud setup guide.":"Le service cloud n'est pas encore configuré. Suivez le guide Supabase présent dans le dépôt.",
+  "Connected. Notes and checklist changes will sync for both delegates.":"Connexion établie. Les notes et la liste seront synchronisées entre les deux délégués.",
 };
 
 

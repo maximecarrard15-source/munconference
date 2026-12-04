@@ -10,7 +10,7 @@ function TranslateTree({children}:{children:ReactNode}) {
   const language = useContext(LanguageContext);
   const walk = (node:ReactNode):ReactNode => {
     if (typeof node === "string") return translate(language, node);
-    if (Array.isArray(node)) return node.map((child, index) => <span key={index}>{walk(child)}</span>);
+    if (Array.isArray(node)) return node.map(child => walk(child));
     if (isValidElement(node)) {
       const props: Record<string, unknown> = {};
       for (const [key, value] of Object.entries(node.props as Record<string, unknown>)) {

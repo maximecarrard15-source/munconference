@@ -72,6 +72,15 @@ begin
   if target_workspace is null then
     raise exception 'Invalid invitation code';
   end if;
+  if not exists (
+    select 1 from public.workspace_members
+    where workspace_id = target_workspace and user_id = auth.uid()
+  ) and (
+    select count(*) from public.workspace_members
+    where workspace_id = target_workspace
+  ) >= 2 then
+    raise exception 'This workspace already has two delegates';
+  end if;
   insert into public.workspace_members(workspace_id, user_id)
   values (target_workspace, auth.uid())
   on conflict do nothing;

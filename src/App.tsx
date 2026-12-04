@@ -1,7 +1,7 @@
-import { cloneElement, isValidElement, useEffect, useMemo, useState, useContext, createContext, type ReactNode } from "react";
+import { cloneElement, isValidElement, useEffect, useMemo, useState, useContext, createContext, useRef, type ReactNode } from "react";
 import { translate, type Language } from "./i18n";
 import { supabase } from "./cloud";
-import { Activity, ArrowRight, BookOpen, Check, ChevronDown, CircleHelp, ClipboardList, FileText, Flag, Globe2, Menu, MessageSquare, Plus, Search, Shield, SlidersHorizontal, Target, Users, X } from "lucide-react";
+import { Activity, ArrowRight, BookOpen, Check, ChevronDown, CircleHelp, ClipboardList, Download, FileText, Flag, Globe2, Menu, MessageSquare, Plus, Search, Shield, SlidersHorizontal, Target, Upload, Users, X } from "lucide-react";
 import { argumentsBank, countries, legalNotes, phrases, proposals, type Country } from "./data";
 
 type Tab = "overview" | "delegations" | "arguments" | "proposals" | "negotiations" | "briefing";
@@ -49,6 +49,7 @@ function App() {
   const [showCloudDialog,setShowCloudDialog] = useState(false);
   const [cloudStatus,setCloudStatus] = useState<"local"|"connecting"|"connected"|"error">("local");
   const [cloudError,setCloudError] = useState("");
+  const importInput = useRef<HTMLInputElement>(null);
 
   const connectWorkspace = async (code:string) => {
     if (!supabase) { setCloudStatus("error"); setCloudError("Cloud sync is not configured yet. The app needs its Supabase project settings."); return; }
@@ -122,6 +123,52 @@ function App() {
     const taskIds=["read","redline","partners","concerns","draft"];
     void client.from("workspace_checklist").upsert(taskIds.map(task_id=>({workspace_id:workspaceId,task_id,completed:done.includes(task_id)})),{onConflict:"workspace_id,task_id"});
   },[done,workspaceId,cloudStatus]);
+  const exportBackup = () => {
+    const backup = {
+      format: "cwm-un-command-centre",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      notes,
+      done
+    };
+    const blob = new Blob([JSON.stringify(backup, null, 2)], {type:"application/json"});
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `cwm-un-shared-notes-${new Date().toISOString().slice(0,10)}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
+  const importBackup = async (file?:File) => {
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text()) as {format?:string;version?:number;notes?:unknown;done?:unknown};
+      if (parsed.format !== "cwm-un-command-centre" || parsed.version !== 1 || !Array.isArray(parsed.notes) || !Array.isArray(parsed.done)) {
+        throw new Error("This is not a valid CWMUN dashboard backup.");
+      }
+      const incoming = parsed.notes.filter((n:any) =>
+        n && typeof n.id === "string" && typeof n.country === "string" &&
+        typeof n.status === "string" && typeof n.note === "string" && typeof n.updated === "string"
+      ) as Note[];
+      const incomingDone = parsed.done.filter((id:unknown):id is string=>typeof id==="string");
+      const merged = new Map<string,Note>();
+      for (const note of notes) merged.set(note.id,note);
+      for (const note of incoming) merged.set(note.id,note);
+      const mergedNotes = Array.from(merged.values());
+      const mergedDone = Array.from(new Set([...done,...incomingDone]));
+      setNotes(mergedNotes);
+      setDone(mergedDone);
+      localStorage.setItem("mun-notes",JSON.stringify(mergedNotes));
+      localStorage.setItem("mun-checks",JSON.stringify(mergedDone));
+      window.alert(`Import complete. ${incoming.length} notes received. Existing notes were kept and duplicates were updated.`);
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : "Could not import this backup file.");
+    } finally {
+      if (importInput.current) importInput.current.value = "";
+    }
+  };
   const country = countries.find(c=>c.name===selected) ?? countries[0];
   useEffect(()=>{localStorage.setItem("mun-notes",JSON.stringify(notes));},[notes]);
   useEffect(()=>{localStorage.setItem("mun-checks",JSON.stringify(done));},[done]);
@@ -143,8 +190,7 @@ function App() {
     </aside>
     {mobileNav&&<div className="scrim" onClick={()=>setMobileNav(false)}/>}
     <main className="main">
-      <header className="topbar"><div className="top-left"><button className="icon-btn menu-btn" onClick={()=>setMobileNav(true)} aria-label="Open menu"><Menu size={19}/></button><span className="crumb">CWMUN <b>/</b> {nav.find(n=>n.id===tab)?.label}</span></div><div className="top-actions"><button className={"cloud-toggle "+(cloudStatus==="connected"?"is-connected":"")} onClick={()=>setShowCloudDialog(true)}><Globe2 size={14}/><span>{cloudStatus==="connected"?"SHARED · ONLINE":cloudStatus==="connecting"?"CONNECTING…":"SHARE NOTES"}</span></button><div className="status-pill"><span className="live-dot"/> OFFLINE-READY DESK</div><button className="language-toggle" onClick={()=>setLanguage(current=>current==="en"?"fr":"en")} aria-label="Switch language"><Globe2 size={15}/><span>{language==="en"?"FR":"EN"}</span></button></div></header>
-      {showCloudDialog&&<div className="cloud-overlay"><section className="cloud-dialog"><button className="cloud-close" onClick={()=>setShowCloudDialog(false)} aria-label="Close"><X size={17}/></button><div className="eyebrow">SHARED DELEGATION WORKSPACE</div><h2>Sync with your binôme</h2><p>Enter the same private invitation code on both devices. Your existing notes and checklist will be merged into the shared workspace.</p><label>Workspace invitation code<input value={inviteCode} onChange={e=>setInviteCode(e.target.value)} placeholder="Paste your shared invitation code" autoComplete="off"/></label>{cloudError&&<p className="cloud-error">{cloudError}</p>}<button className="primary-btn full" onClick={()=>void connectWorkspace(inviteCode)} disabled={!inviteCode.trim()||cloudStatus==="connecting"||!supabase}>{cloudStatus==="connecting"?"Connecting…":"Connect shared workspace"}</button>{!supabase&&<p className="muted-note">The cloud service has not been configured yet. Complete the Supabase setup described in the repository's cloud setup guide.</p>}{cloudStatus==="connected"&&<p className="cloud-success">Connected. Notes and checklist changes will sync for both delegates.</p>}</section></div>}
+      <header className="topbar"><div className="top-left"><button className="icon-btn menu-btn" onClick={()=>setMobileNav(true)} aria-label="Open menu"><Menu size={19}/></button><span className="crumb">CWMUN <b>/</b> {nav.find(n=>n.id===tab)?.label}</span></div><div className="top-actions"><button className="cloud-toggle" onClick={exportBackup}><Download size={14}/><span>EXPORT FILE</span></button><button className="cloud-toggle" onClick={()=>importInput.current?.click()}><Upload size={14}/><span>IMPORT FILE</span></button><input ref={importInput} type="file" accept="application/json,.json" hidden onChange={e=>void importBackup(e.target.files?.[0])}/><div className="status-pill"><span className="live-dot"/> OFFLINE-READY DESK</div><button className="language-toggle" onClick={()=>setLanguage(current=>current==="en"?"fr":"en")} aria-label="Switch language"><Globe2 size={15}/><span>{language==="en"?"FR":"EN"}</span></button></div></header>
       <div className="content">
         {tab==="overview"&&<Overview onNavigate={setTab} onCountry={openCountry} notes={notes} done={done} toggleDone={toggleDone}/>}
         {tab==="delegations"&&<Delegations countries={filteredCountries} country={country} selected={selected} onSelect={setSelected} search={search} setSearch={setSearch} filter={filter} setFilter={setFilter} notes={notes} setTab={setTab}/>}
@@ -179,7 +225,7 @@ function Proposals(){return <TranslateTree><><PageTitle eyebrow="NEGOTIATING TEX
 
 function Negotiations({notes,selected,setSelected,newNote,setNewNote,newStatus,setNewStatus,addNote,removeNote}:{notes:Note[];selected:string;setSelected:(s:string)=>void;newNote:string;setNewNote:(s:string)=>void;newStatus:string;setNewStatus:(s:string)=>void;addNote:()=>void;removeNote:(id:string)=>void}){
   const statusCounts=["Supportive","Open / undecided","Concerned","Not approached"].map(s=>({s,n:notes.filter(x=>x.status===s).length}));
-  return <TranslateTree><><PageTitle eyebrow="LIVE DIPLOMACY · PRIVATE NOTES" title="Track the conversations." subtitle="Record what delegations actually say. Keep your assumptions separate from confirmed commitments."/><div className="negotiation-layout"><section className="panel note-form-panel"><div className="eyebrow">NEW CONVERSATION NOTE</div><h3>Log a delegation</h3><label>Country<select value={selected} onChange={e=>setSelected(e.target.value)}>{countries.map(c=><option key={c.name}>{c.name}</option>)}</select></label><label>Current position<select value={newStatus} onChange={e=>setNewStatus(e.target.value)}>{["Not approached","Supportive","Open / undecided","Concerned"].map(s=><option key={s}>{s}</option>)}</select></label><label>What did they say?<textarea value={newNote} onChange={e=>setNewNote(e.target.value)} placeholder="Record their actual position, objections, proposed wording or next step…"/></label><button className="primary-btn full" onClick={addNote} disabled={!newNote.trim()}><Plus size={16}/> Save conversation note</button><p className="muted-note">Notes are stored in this browser using local storage. Export them by keeping a copy before switching devices.</p></section><section className="panel tracker-panel"><div className="panel-heading"><div><div className="eyebrow">COALITION PICTURE</div><h3>Recorded positions</h3></div><span className="progress-count">{notes.length} entries</span></div><div className="status-grid">{statusCounts.map(x=><div className="status-box" key={x.s}><strong>{x.n}</strong><span>{x.s}</span></div>)}</div><div className="note-feed-head"><b>Recent notes</b><span>Newest first</span></div><div className="note-feed">{notes.length===0?<div className="empty-state"><ClipboardList size={25}/><b>No conversations recorded yet</b><span>Your notes will appear here after your first negotiation.</span></div>:notes.map(n=><article className="saved-note" key={n.id}><div className="saved-note-top"><b>{n.country}</b><span className="note-status">{n.status}</span><time>{n.updated}</time><button onClick={()=>removeNote(n.id)} aria-label="Delete note"><X size={14}/></button></div><p>{n.note}</p></article>)}</div></section></div></></TranslateTree>;
+  return <TranslateTree><><PageTitle eyebrow="LIVE DIPLOMACY · PRIVATE NOTES" title="Track the conversations." subtitle="Record what delegations actually say. Keep your assumptions separate from confirmed commitments."/><div className="negotiation-layout"><section className="panel note-form-panel"><div className="eyebrow">NEW CONVERSATION NOTE</div><h3>Log a delegation</h3><label>Country<select value={selected} onChange={e=>setSelected(e.target.value)}>{countries.map(c=><option key={c.name}>{c.name}</option>)}</select></label><label>Current position<select value={newStatus} onChange={e=>setNewStatus(e.target.value)}>{["Not approached","Supportive","Open / undecided","Concerned"].map(s=><option key={s}>{s}</option>)}</select></label><label>What did they say?<textarea value={newNote} onChange={e=>setNewNote(e.target.value)} placeholder="Record their actual position, objections, proposed wording or next step…"/></label><button className="primary-btn full" onClick={addNote} disabled={!newNote.trim()}><Plus size={16}/> Save conversation note</button><p className="muted-note">Export a JSON file and send it to your binôme. They can import it here; their own notes are kept and combined with yours.</p></section><section className="panel tracker-panel"><div className="panel-heading"><div><div className="eyebrow">COALITION PICTURE</div><h3>Recorded positions</h3></div><span className="progress-count">{notes.length} entries</span></div><div className="status-grid">{statusCounts.map(x=><div className="status-box" key={x.s}><strong>{x.n}</strong><span>{x.s}</span></div>)}</div><div className="note-feed-head"><b>Recent notes</b><span>Newest first</span></div><div className="note-feed">{notes.length===0?<div className="empty-state"><ClipboardList size={25}/><b>No conversations recorded yet</b><span>Your notes will appear here after your first negotiation.</span></div>:notes.map(n=><article className="saved-note" key={n.id}><div className="saved-note-top"><b>{n.country}</b><span className="note-status">{n.status}</span><time>{n.updated}</time><button onClick={()=>removeNote(n.id)} aria-label="Delete note"><X size={14}/></button></div><p>{n.note}</p></article>)}</div></section></div></></TranslateTree>;
 }
 
 function Briefing({showSources,setShowSources}:{showSources:boolean;setShowSources:(v:boolean)=>void}){return <TranslateTree><><PageTitle eyebrow="BEFORE YOU SPEAK · LEGAL AND PROCEDURAL" title="The details that keep you credible." subtitle="A short reference sheet for the moments when a negotiation turns technical."/><div className="briefing-grid">{legalNotes.map((n,i)=><article className="brief-card" key={n.title}><span className="brief-number">0{i+1}</span><h3>{n.title}</h3><p>{n.text}</p></article>)}</div><section className="panel phrases-panel"><div className="panel-heading"><div><div className="eyebrow">DIPLOMATIC LANGUAGE</div><h3>Useful phrases in the room</h3></div><MessageSquare size={18}/></div>{phrases.map((p,i)=><div className="phrase-row" key={p}><span>0{i+1}</span><p>“{p}”</p><button onClick={()=>navigator.clipboard?.writeText(p)} title="Copy phrase">Copy</button></div>)}</section><section className="panel"><button className="source-toggle" onClick={()=>setShowSources(!showSources)}><div><div className="eyebrow">SOURCE DISCIPLINE</div><h3>What is evidence, and what is inference?</h3></div><ChevronDown className={showSources?"rotated":""}/></button>{showSources&&<div className="source-content"><p><b>Recorded evidence:</b> the two UN General Assembly voting records summarised in the delegation profiles, the UN Charter provisions listed above, and the CWMUN Security Council I background guide supplied for preparation.</p><p><b>Strategic inference:</b> suggested approaches, possible concerns and opening questions. These are prompts for discussion, not official statements by the countries concerned.</p><p><b>Important limitation:</b> a vote for or against a resolution is not proof of support for every possible restriction, treaty or implementation mechanism. Ask delegations directly.</p></div>}</section><div className="reference-footer"><FileText size={17}/><div><b>Primary preparation document</b><span>CWMUN Security Council I Background Guide · Paris 2026 (user-supplied PDF)</span></div></div></></TranslateTree>}

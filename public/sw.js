@@ -7,7 +7,7 @@ self.addEventListener("install", (event) => {
     await cache.addAll(APP_SHELL);
     const response = await fetch("./index.html");
     const html = await response.text();
-    const assetPaths = [...html.matchAll(/(?:src|href)="([^"]+\\.(?:js|css))"/g)].map((match) => match[1]);
+    const assetPaths = [...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)].map((match) => match[1]);
     await Promise.all(assetPaths.map(async (path) => {
       try {
         const url = new URL(path, self.registration.scope).href;

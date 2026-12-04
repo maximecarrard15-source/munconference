@@ -149,3 +149,17 @@ body { background: var(--bg); color: var(--white); }
 }
 .language-toggle:hover { background:#edf4fc; border-color:#9eb8d6; }
 .language-toggle:focus-visible { outline:2px solid #3979bd; outline-offset:2px; }
+
+
+.cloud-toggle{border:1px solid #34465d;background:#172334;color:#c8d8ec;border-radius:6px;padding:8px 10px;display:flex;align-items:center;gap:7px;font:9px 'DM Mono';letter-spacing:.5px;white-space:nowrap}
+.cloud-toggle.is-connected{border-color:#376c59;background:#14291f;color:#9be0bc}
+.cloud-overlay{position:fixed;inset:0;background:#05090dcc;backdrop-filter:blur(8px);z-index:60;display:grid;place-items:center;padding:20px}
+.cloud-dialog{position:relative;width:min(460px,100%);background:#111a26;border:1px solid #34465d;border-radius:12px;padding:28px;box-shadow:0 24px 80px #0009}
+.cloud-dialog h2{font:800 23px Manrope;margin:12px 0 8px;color:var(--white)}
+.cloud-dialog>p{font-size:12px;line-height:1.7;color:#aab8c9;margin:0 0 20px}
+.cloud-dialog label{display:grid;gap:8px;color:#c8d4e2;font-size:11px;margin:18px 0}
+.cloud-dialog input{width:100%;border:1px solid #34465d;border-radius:6px;background:#0b131e;color:#eef4fc;padding:11px;font-size:12px}
+.cloud-close{position:absolute;right:15px;top:15px;border:0;background:transparent;color:#9aabc0;padding:5px}
+.cloud-error{color:#f2a0a0!important;margin:10px 0!important}
+.cloud-success{color:#9be0bc!important;margin:12px 0 0!important}
+@media(max-width:700px){.cloud-toggle{font-size:8px;padding:7px}.top-actions{gap:8px}.cloud-dialog{padding:24px 20px}}

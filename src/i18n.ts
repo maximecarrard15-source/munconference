@@ -164,6 +164,7 @@ Object.assign(fr, {
   "Denmark":"Danemark", "France":"France", "Greece":"Grèce", "Latvia":"Lettonie", "Liberia":"Libéria",
   "Pakistan":"Pakistan", "Panama":"Panama", "Russian Federation":"Fédération de Russie", "Somalia":"Somalie",
   "United Kingdom":"Royaume-Uni", "United States":"États-Unis", "P5":"P5",
+  "PERMANENT MEMBER":"MEMBRE PERMANENT", "ELECTED MEMBER":"MEMBRE ÉLU", "FOR":"POUR", "AGAINST":"CONTRE", "ABST.":"ABST.", "Counterargument":"Contre-argument", "documented voting record":"vote officiellement enregistré", "strategic inference":"interprétation stratégique", "OFFLINE-READY DESK":"ESPACE DISPONIBLE HORS LIGNE",
   "Supported both recent General Assembly resolutions on autonomous weapons.":"A soutenu les deux récentes résolutions de l'Assemblée générale sur les armes autonomes.",
   "Potential partner. Start with civilian protection and practical safeguards; ask which implementation measures it could support.":"Partenaire potentiel. Commencez par la protection des civils et des garanties concrètes ; demandez quelles mesures de mise en œuvre il pourrait soutenir.",
   "Operational feasibility":"Faisabilité opérationnelle", "National security":"Sécurité nationale", "Scope of restrictions":"Portée des restrictions",

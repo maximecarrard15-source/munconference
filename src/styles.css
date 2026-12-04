@@ -137,3 +137,15 @@ body { background: var(--bg); color: var(--white); }
   .sidebar { box-shadow: 10px 0 40px rgba(27,45,68,.12); }
   .scrim { background: rgba(27,45,68,.22); }
 }
+
+
+/* Language selector */
+.top-actions { display:flex; align-items:center; gap:10px; }
+.language-toggle {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  min-width:62px; padding:8px 11px; border:1px solid #cbd7e5;
+  border-radius:9px; background:#fff; color:#285f9e; font-size:12px;
+  font-weight:700; letter-spacing:.45px; transition:background .15s,border-color .15s;
+}
+.language-toggle:hover { background:#edf4fc; border-color:#9eb8d6; }
+.language-toggle:focus-visible { outline:2px solid #3979bd; outline-offset:2px; }

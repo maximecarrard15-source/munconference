@@ -1,0 +1,18 @@
+{
+  "name": "CWMUN Diplomatic Command Centre",
+  "short_name": "MUN Command",
+  "description": "Offline-ready preparation and negotiation dashboard for CWMUN Security Council I.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f6fa",
+  "theme_color": "#f4f6fa",
+  "icons": [
+    {
+      "src": "./pwa-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

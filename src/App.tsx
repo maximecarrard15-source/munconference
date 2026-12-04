@@ -1,9 +1,28 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { cloneElement, isValidElement, useEffect, useMemo, useState, useContext, createContext, type ReactNode } from "react";
+import { translate, type Language } from "./i18n";
 import { Activity, ArrowRight, BookOpen, Check, ChevronDown, CircleHelp, ClipboardList, FileText, Flag, Globe2, Menu, MessageSquare, Plus, Search, Shield, SlidersHorizontal, Target, Users, X } from "lucide-react";
 import { argumentsBank, countries, legalNotes, phrases, proposals, type Country } from "./data";
 
 type Tab = "overview" | "delegations" | "arguments" | "proposals" | "negotiations" | "briefing";
 type Note = { id:string; country:string; status:string; note:string; updated:string };
+const LanguageContext = createContext<Language>("en");
+function TranslateTree({children}:{children:ReactNode}) {
+  const language = useContext(LanguageContext);
+  const walk = (node:ReactNode):ReactNode => {
+    if (typeof node === "string") return translate(language, node);
+    if (Array.isArray(node)) return node.map((child, index) => <span key={index}>{walk(child)}</span>);
+    if (isValidElement(node)) {
+      const props: Record<string, unknown> = {};
+      for (const [key, value] of Object.entries(node.props as Record<string, unknown>)) {
+        props[key] = typeof value === "string" && ["placeholder", "title", "aria-label", "alt"].includes(key) ? translate(language, value) : value;
+      }
+      const child = (node.props as {children?:ReactNode}).children;
+      return cloneElement(node, props, child === undefined ? undefined : walk(child));
+    }
+    return node;
+  };
+  return <>{walk(children)}</>;
+}
 const nav: {id:Tab; label:string; icon:typeof Activity}[] = [
   {id:"overview",label:"Overview",icon:Activity},{id:"delegations",label:"Delegations",icon:Flag},{id:"arguments",label:"Arguments",icon:MessageSquare},{id:"proposals",label:"Panama's proposals",icon:Shield},{id:"negotiations",label:"Negotiations",icon:Users},{id:"briefing",label:"Quick briefing",icon:BookOpen}
 ];
@@ -12,6 +31,8 @@ const readStore = <T,>(key:string, fallback:T):T => { try { const v=localStorage
 
 function App() {
   const [tab,setTab] = useState<Tab>("overview");
+  const [language,setLanguage] = useState<Language>(()=>localStorage.getItem("mun-language")==="fr"?"fr":"en");
+  useEffect(()=>{localStorage.setItem("mun-language",language);},[language]);
   const [selected,setSelected] = useState("France");
   const [search,setSearch] = useState("");
   const [filter,setFilter] = useState("All");
@@ -30,7 +51,7 @@ function App() {
   const addNote=()=>{if(!newNote.trim())return;setNotes(old=>[{id:crypto.randomUUID(),country:selected,status:newStatus,note:newNote.trim(),updated:new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})},...old]);setNewNote("");};
   const removeNote=(id:string)=>setNotes(old=>old.filter(n=>n.id!==id));
   const openCountry=(name:string)=>{setSelected(name);setTab("delegations");setMobileNav(false);};
-  return <div className={live?"app live-mode":"app"}>
+  return <LanguageContext.Provider value={language}><TranslateTree><div className={live?"app live-mode":"app"}>
     <aside className={mobileNav?"sidebar open":"sidebar"}>
       <div className="brand"><div className="brand-mark">M</div><div><strong>COMMAND CENTRE</strong><span>CWMUN · SECURITY COUNCIL I</span></div><button className="icon-btn mobile-close" onClick={()=>setMobileNav(false)} aria-label="Close menu"><X size={17}/></button></div>
       <div className="mission-card"><div className="eyebrow">YOUR DELEGATION</div><div className="mission-country"><span className="flag-chip">PA</span><div><b>Republic of Panama</b><small>Security Council I</small></div></div><div className="mission-topic">Autonomous AI · Life-and-death decisions</div></div>
@@ -40,7 +61,7 @@ function App() {
     </aside>
     {mobileNav&&<div className="scrim" onClick={()=>setMobileNav(false)}/>}
     <main className="main">
-      <header className="topbar"><div className="top-left"><button className="icon-btn menu-btn" onClick={()=>setMobileNav(true)} aria-label="Open menu"><Menu size={19}/></button><span className="crumb">CWMUN <b>/</b> {nav.find(n=>n.id===tab)?.label}</span></div><div className="top-actions"><div className="status-pill"><span className="live-dot"/> OFFLINE-READY DESK</div></div></header>
+      <header className="topbar"><div className="top-left"><button className="icon-btn menu-btn" onClick={()=>setMobileNav(true)} aria-label="Open menu"><Menu size={19}/></button><span className="crumb">CWMUN <b>/</b> {nav.find(n=>n.id===tab)?.label}</span></div><div className="top-actions"><div className="status-pill"><span className="live-dot"/> OFFLINE-READY DESK</div><button className="language-toggle" onClick={()=>setLanguage(current=>current==="en"?"fr":"en")} aria-label="Switch language"><Globe2 size={15}/><span>{language==="en"?"FR":"EN"}</span></button></div></header>
       <div className="content">
         {tab==="overview"&&<Overview onNavigate={setTab} onCountry={openCountry} notes={notes} done={done} toggleDone={toggleDone}/>}
         {tab==="delegations"&&<Delegations countries={filteredCountries} country={country} selected={selected} onSelect={setSelected} search={search} setSearch={setSearch} filter={filter} setFilter={setFilter} notes={notes} setTab={setTab}/>}

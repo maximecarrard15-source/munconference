@@ -96,28 +96,31 @@ function App() {
   },[]);
 
   useEffect(()=>{
-    if(!workspaceId || !supabase) return;
-    const channel=supabase.channel("mun-workspace-"+workspaceId)
+    const client=supabase;
+    if(!workspaceId || !client) return;
+    const channel=client.channel("mun-workspace-"+workspaceId)
       .on("postgres_changes",{event:"*",schema:"public",table:"workspace_notes",filter:"workspace_id=eq."+workspaceId},async()=>{
-        const {data}=await supabase.from("workspace_notes").select("*").eq("workspace_id",workspaceId);
+        const {data}=await client.from("workspace_notes").select("*").eq("workspace_id",workspaceId);
         if(data) setNotes(data.map((n:any)=>({id:n.note_id,country:n.country,status:n.status,note:n.note,updated:n.updated})));
       })
       .on("postgres_changes",{event:"*",schema:"public",table:"workspace_checklist",filter:"workspace_id=eq."+workspaceId},async()=>{
-        const {data}=await supabase.from("workspace_checklist").select("*").eq("workspace_id",workspaceId);
+        const {data}=await client.from("workspace_checklist").select("*").eq("workspace_id",workspaceId);
         if(data) setDone(data.filter((x:any)=>x.completed).map((x:any)=>x.task_id));
       }).subscribe();
-    return ()=>{void supabase.removeChannel(channel);};
+    return ()=>{void client.removeChannel(channel);};
   },[workspaceId]);
 
   useEffect(()=>{
-    if(!workspaceId || !supabase || cloudStatus!=="connected") return;
-    if(notes.length) void supabase.from("workspace_notes").upsert(notes.map(n=>({workspace_id:workspaceId,note_id:n.id,country:n.country,status:n.status,note:n.note,updated:n.updated})),{onConflict:"workspace_id,note_id"});
+    const client=supabase;
+    if(!workspaceId || !client || cloudStatus!=="connected") return;
+    if(notes.length) void client.from("workspace_notes").upsert(notes.map(n=>({workspace_id:workspaceId,note_id:n.id,country:n.country,status:n.status,note:n.note,updated:n.updated})),{onConflict:"workspace_id,note_id"});
   },[notes,workspaceId,cloudStatus]);
 
   useEffect(()=>{
-    if(!workspaceId || !supabase || cloudStatus!=="connected") return;
+    const client=supabase;
+    if(!workspaceId || !client || cloudStatus!=="connected") return;
     const taskIds=["read","redline","partners","concerns","draft"];
-    void supabase.from("workspace_checklist").upsert(taskIds.map(task_id=>({workspace_id:workspaceId,task_id,completed:done.includes(task_id)})),{onConflict:"workspace_id,task_id"});
+    void client.from("workspace_checklist").upsert(taskIds.map(task_id=>({workspace_id:workspaceId,task_id,completed:done.includes(task_id)})),{onConflict:"workspace_id,task_id"});
   },[done,workspaceId,cloudStatus]);
   const country = countries.find(c=>c.name===selected) ?? countries[0];
   useEffect(()=>{localStorage.setItem("mun-notes",JSON.stringify(notes));},[notes]);

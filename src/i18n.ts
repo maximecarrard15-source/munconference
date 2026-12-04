@@ -155,8 +155,7 @@ const fr: Record<string, string> = {
   "Security Council limits":"Limites du Conseil de sécurité",
   "Close menu":"Fermer le menu",
   "Open menu":"Ouvrir le menu",
-  "Delete note":"Supprimer la note"
-
+  "Delete note":"Supprimer la note",
   "SHARED · ONLINE":"PARTAGÉ · EN LIGNE",
   "CONNECTING…":"CONNEXION…",
   "SHARE NOTES":"PARTAGER LES NOTES",

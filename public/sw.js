@@ -1,4 +1,4 @@
-const CACHE_NAME = "mun-command-centre-v3";
+const CACHE_NAME = "mun-command-centre-v4";
 const APP_SHELL = ["./", "./index.html", "./manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {

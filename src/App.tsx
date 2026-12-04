@@ -73,7 +73,7 @@ function App() {
       <footer className="footer"><span>FIELD NOTES · PANAMA</span><span>Information is a preparation aid. Verify proposed wording and country positions during negotiation.</span></footer>
     </main>
 
-  </div>;
+  </div></TranslateTree></LanguageContext.Provider>;
 }
 
 function PageTitle({eyebrow,title,subtitle,action}:{eyebrow:string;title:string;subtitle:string;action?:ReactNode}){return <div className="page-title"><div><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{subtitle}</p></div>{action}</div>;}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Activity, ArrowRight, BookOpen, Bot, Check, ChevronDown, CircleHelp, ClipboardList, Command, FileText, Flag, Globe2, Menu, MessageSquare, Plus, Search, Send, Shield, SlidersHorizontal, Sparkles, Target, Users, X } from "lucide-react";
 import { argumentsBank, countries, legalNotes, phrases, proposals, type Country } from "./data";
 
@@ -60,7 +60,7 @@ function App() {
   </div>;
 }
 
-function PageTitle({eyebrow,title,subtitle,action}:{eyebrow:string;title:string;subtitle:string;action?:React.ReactNode}){return <div className="page-title"><div><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{subtitle}</p></div>{action}</div>;}
+function PageTitle({eyebrow,title,subtitle,action}:{eyebrow:string;title:string;subtitle:string;action?:ReactNode}){return <div className="page-title"><div><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{subtitle}</p></div>{action}</div>;}
 function Overview({onNavigate,onCountry,notes,done,toggleDone}:{onNavigate:(t:Tab)=>void;onCountry:(n:string)=>void;notes:Note[];done:string[];toggleDone:(id:string)=>void}){
   const tasks=[["read","Review the Council’s mandate and limits"],["redline","Memorise Panama’s non-negotiable principle"],["partners","Approach at least two potential partners"],["concerns","Record objections and possible compromises"],["draft","Identify wording for operative clauses"]];
   return <><PageTitle eyebrow="FRIDAY · 04 DECEMBER 2026" title="Your diplomatic command centre." subtitle="Everything you need to negotiate clearly, stay on message and build a coalition." action={<button className="primary-btn" onClick={()=>onNavigate("delegations")}><Users size={16}/> Open delegations <ArrowRight size={15}/></button>}/>

@@ -285,7 +285,11 @@ Object.assign(fr, {
   "Panama believes these two proposals should remain separate so that support for one is not made conditional on the other.":"Le Panama estime que ces deux propositions doivent rester distinctes afin que le soutien à l'une ne soit pas conditionné à l'autre.",
   "May I ask which part of the clause your delegation finds difficult to support?":"Puis-je demander quelle partie de la clause votre délégation a du mal à soutenir ?",
   "Perhaps we can identify the principle on which we agree before negotiating the exact wording.":"Nous pourrions peut-être identifier le principe sur lequel nous sommes d'accord avant de négocier la formulation exacte.",
-  "We would welcome your delegation's contribution to a balanced and inclusive text.":"Nous accueillerions favorablement la contribution de votre délégation à un texte équilibré et inclusif."
+  "We would welcome your delegation's contribution to a balanced and inclusive text.":"Nous accueillerions favorablement la contribution de votre délégation à un texte équilibré et inclusif.",
+
+  "EXPORT FILE":"EXPORTER LE FICHIER",
+  "IMPORT FILE":"IMPORTER UN FICHIER",
+  "Export a JSON file and send it to your binôme. They can import it here; their own notes are kept and combined with yours.":"Exportez un fichier JSON et envoyez-le à votre binôme. Il pourra l'importer ici ; ses propres notes seront conservées et fusionnées avec les vôtres.",
 });
 
 export function translate(language: Language, value: string): string {
